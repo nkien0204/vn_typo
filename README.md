@@ -2,9 +2,7 @@
 	<img src="./icons/icon.png" width="90px">
 </p>
 
-
 <img width="1585" height="797" alt="screenshots" src="https://github.com/user-attachments/assets/42930e8a-77fb-4493-aa90-3c0bb9f1ab40" />
-
 
 **Gõkey** - A Vietnamese input method editor.
 
@@ -55,7 +53,13 @@ The source code can be compiled easily:
 
 After that, you'll find the `GoKey.app` file in the `target/debug/bundle` folder. Copy it to your `/Applications` folder.
 
-5. **(Important!):** Before you run the app, make you you already allowed Accessibility access for the app. Follow the [guide in the Wiki](https://github.com/huytd/goxkey/wiki/H%C6%B0%E1%BB%9Bng-d%E1%BA%ABn-s%E1%BB%ADa-l%E1%BB%97i-kh%C3%B4ng-g%C3%B5-%C4%91%C6%B0%E1%BB%A3c-ti%E1%BA%BFng-Vi%E1%BB%87t-tr%C3%AAn-macOS) to do so.
+5. Re-sign the app bundle so macOS treats it as a stable, trusted app (otherwise Accessibility permissions may not persist between builds):
+
+   ```
+   codesign --force --deep --sign - /Applications/GoKey.app
+   ```
+
+6. **(Important!):** Before you run the app, make you you already allowed Accessibility access for the app. Follow the [guide in the Wiki](https://github.com/huytd/goxkey/wiki/H%C6%B0%E1%BB%9Bng-d%E1%BA%ABn-s%E1%BB%ADa-l%E1%BB%97i-kh%C3%B4ng-g%C3%B5-%C4%91%C6%B0%E1%BB%A3c-ti%E1%BA%BFng-Vi%E1%BB%87t-tr%C3%AAn-macOS) to do so.
 
 Without this step, the app will crash and can't be use.
 
