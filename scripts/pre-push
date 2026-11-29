@@ -1,0 +1,4 @@
+#!/bin/sh
+# Full dependency scan before anything reaches GitHub.
+# Bypass in an emergency with `git push --no-verify` (CI will still scan).
+sh scripts/security-scan

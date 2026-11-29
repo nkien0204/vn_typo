@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Opens PRs for Cargo dependencies with security fixes and new versions.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

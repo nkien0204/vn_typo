@@ -1,0 +1,82 @@
+# cargo-deny configuration: dependency security and policy scan.
+# Run locally with `make audit`; also runs in the git hooks and in CI.
+# Docs: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+all-features = true
+
+# --- Vulnerabilities (RustSec advisory database) ---------------------------
+[advisories]
+# Every advisory that is not listed in `ignore` fails the scan, including
+# unmaintained and unsound crates. To accept one, add it with a reason and
+# a plan, e.g.:
+#   { id = "RUSTSEC-0000-0000", reason = "not reachable: ...; drop when X is upgraded" },
+ignore = [
+    # All seven come from the UI stack (druid fork -> druid-shell / piet), which
+    # Gõkey does not control. None is a vulnerability: they are flagged as
+    # unmaintained only, and none of them touches keystrokes or the network.
+    # Drop these when druid is upgraded or replaced.
+    { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained, pulled in by druid" },
+    { id = "RUSTSEC-2025-0096", reason = "unic-bidi: unmaintained, pulled in by piet (druid)" },
+    { id = "RUSTSEC-2025-0081", reason = "unic-char-property: unmaintained, pulled in by piet (druid)" },
+    { id = "RUSTSEC-2025-0075", reason = "unic-char-range: unmaintained, pulled in by piet (druid)" },
+    { id = "RUSTSEC-2025-0080", reason = "unic-common: unmaintained, pulled in by piet (druid)" },
+    { id = "RUSTSEC-2025-0083", reason = "unic-ucd-bidi: unmaintained, pulled in by piet (druid)" },
+    { id = "RUSTSEC-2025-0098", reason = "unic-ucd-version: unmaintained, pulled in by piet (druid)" },
+]
+unmaintained = "all"
+yanked = "deny"
+
+# --- Licenses ---------------------------------------------------------------
+[licenses]
+# Only licenses already used in the tree. A new dependency with another
+# license fails the scan until someone reviews and adds it here.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.8
+
+# --- Banned crates: enforces the privacy policy ----------------------------
+# Gõkey sees every keystroke, so it must never be able to send anything off
+# the machine. Networking, telemetry and crash-reporting crates are banned;
+# adding one (directly or through another dependency) fails the scan.
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # HTTP clients and servers
+    { crate = "reqwest", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "ureq", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "hyper", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "isahc", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "surf", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "attohttpc", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "curl", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "h2", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "tungstenite", reason = "privacy policy: Gõkey makes no network requests" },
+    # TLS stacks only exist to talk to servers
+    { crate = "rustls", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "native-tls", reason = "privacy policy: Gõkey makes no network requests" },
+    { crate = "openssl", reason = "privacy policy: Gõkey makes no network requests" },
+    # Telemetry, analytics and crash reporting
+    { crate = "sentry", reason = "privacy policy: no telemetry or crash reporting" },
+    { crate = "opentelemetry", reason = "privacy policy: no telemetry" },
+    { crate = "posthog-rs", reason = "privacy policy: no analytics" },
+    { crate = "segment", reason = "privacy policy: no analytics" },
+]
+
+# --- Sources ---------------------------------------------------------------
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# druid is pinned to the maintainer's fork.
+allow-git = ["https://github.com/huytd/druid"]

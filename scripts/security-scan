@@ -1,0 +1,24 @@
+#!/bin/sh
+# Scan dependencies for known vulnerabilities, unmaintained crates, license
+# problems, untrusted sources and banned (networking/telemetry) crates.
+# Policy lives in deny.toml.
+if ! command -v cargo-deny >/dev/null 2>&1; then
+  echo "security-scan: cargo-deny is not installed. Run: cargo install --locked cargo-deny" >&2
+  exit 1
+fi
+
+echo "security-scan: checking dependencies with cargo-deny..."
+if ! cargo deny --log-level error check; then
+  cat >&2 <<'MSG'
+
+security-scan: FAILED. Fix it before committing or pushing:
+  - Vulnerability: upgrade the crate (`cargo update -p <crate>`), or if it truly
+    cannot affect Gõkey, add the advisory to [advisories].ignore in deny.toml
+    with a reason.
+  - Banned crate: Gõkey must not send data off the machine. Remove the
+    dependency that pulls it in.
+  - License: review the license, then add it to [licenses].allow in deny.toml.
+MSG
+  exit 1
+fi
+echo "security-scan: OK"

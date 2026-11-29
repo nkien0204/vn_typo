@@ -12,6 +12,7 @@ characters using the backspace technique.
 make setup    # Install git hooks (run once after cloning)
 make run      # cargo r
 make bundle   # cargo bundle (creates .app bundle, requires cargo-bundle)
+make audit    # Dependency security scan (cargo-deny, policy in deny.toml)
 cargo test    # Run all tests
 cargo test <test_name>  # Run a single test by name
 ```
@@ -19,6 +20,20 @@ cargo test <test_name>  # Run a single test by name
 **Requirements:** `cargo-bundle` must be installed
 (`cargo install cargo-bundle`). The app requires macOS Accessibility permission
 granted before first run.
+
+## Privacy and security rules
+
+- Gõkey sees every keystroke, so it must never collect data or monitor typing:
+  no network access, telemetry, analytics or crash reporting, and no writing
+  typed text to disk or logs. Only user-entered settings go to `~/.goxkey`;
+  `debug!` logs go to stderr only and only when `RUST_LOG` is set.
+- `deny.toml` bans networking/TLS/telemetry crates to enforce this. Don't add
+  such a dependency or loosen the ban list.
+- The dependency scan runs in `scripts/pre-commit` (when `Cargo.toml`,
+  `Cargo.lock` or `deny.toml` is staged), `scripts/pre-push`, and
+  `.github/workflows/security.yml` (push, PR, weekly). To accept an advisory
+  with no fix, add it to `[advisories].ignore` with a reason, not by
+  weakening the policy.
 
 ## Architecture
 
