@@ -8,8 +8,12 @@ bundle:
 
 setup:
 	mkdir -p .git/hooks
-	cp -rf scripts/pre-commit .git/hooks
-	chmod +x .git/hooks/pre-commit
+	cp -rf scripts/pre-commit scripts/pre-push .git/hooks
+	chmod +x .git/hooks/pre-commit .git/hooks/pre-push
+
+# Dependency security scan (vulnerabilities, licenses, banned crates). See deny.toml.
+audit:
+	sh scripts/security-scan
 
 # Build, sign, notarize, and produce GoKey-v<VERSION>.zip ready for release.
 # Requires: cargo-bundle, a valid "Developer ID Application" cert, and the

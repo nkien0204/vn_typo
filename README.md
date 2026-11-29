@@ -22,6 +22,21 @@ This is my attempt to build an input method editor using only Rust. It's not the
 The goal is to create an input method editor that enable users to type Vietnamese text on the computer using
 either VNI or TELEX method. Other than that, no other features are planned.
 
+## Privacy: no data collection, no keyboard monitoring
+
+An input method sees every key you press, including passwords and private messages. Gõkey is built on one rule: **what you type never leaves your Mac, and is never recorded.**
+
+- **No data collection.** No telemetry, analytics, crash reporting or update pings. Gõkey makes no network connections at all.
+- **No keyboard monitoring.** Keystrokes are used only to build the word you are typing right now. That word is cleared when you finish it (space, enter, arrow keys, clicking elsewhere). Nothing you type is logged, saved or sent anywhere.
+- **Only your settings are stored**, in `~/.goxkey` on your Mac: hotkey, typing method, macros, per-app language lists and allowed words, all of which you enter yourself.
+- **Debug logs are opt-in** for developers (`RUST_LOG=debug`). They print to your own terminal and are never written to a file.
+
+This is enforced, not just promised: the dependency scan (see [Security](#security)) bans networking, TLS and telemetry crates. A change that adds one fails the git hooks and CI.
+
+## Roadmap
+
+- [ ] **Type Vietnamese on your iPhone through iPhone Mirroring.** iPhone Mirroring forwards only physical key presses to the phone: text that Gõkey sends, and the Mac clipboard, don't reach it. Being explored: step aside in iPhone Mirroring so the iPhone's own Vietnamese keyboard handles input, or translate Gõkey's output into the key presses of an iPhone Vietnamese hardware layout.
+
 ## How to install
 
 There are 2 options to download GõKey at this moment: Build from source or Download the Nightly build.
@@ -73,6 +88,22 @@ cargo r -- --skip-permission
 cargo r -- --lang vi
 cargo r -- --lang en
 ```
+
+## Security
+
+Dependencies are scanned with [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) against the [RustSec](https://rustsec.org) advisory database. The policy lives in [`deny.toml`](deny.toml) and checks for:
+
+- known vulnerabilities, and unmaintained or yanked crates
+- licenses outside the allowed list
+- dependencies from unknown registries or git repositories
+- banned crates (networking, TLS, telemetry), per the [privacy rule](#privacy-no-data-collection-no-keyboard-monitoring)
+
+Where it runs:
+
+- **Locally:** `make audit`. After `make setup`, the pre-commit hook scans when `Cargo.toml`, `Cargo.lock` or `deny.toml` changes, and the pre-push hook always scans. Install the tool with `cargo install --locked cargo-deny`.
+- **GitHub:** the [Security workflow](.github/workflows/security.yml) scans every push and pull request, and re-scans weekly to catch new advisories. Dependabot opens pull requests for dependency updates.
+
+When the scan flags an advisory, upgrade the crate (`cargo update -p <crate>`). If no fix exists and the issue can't affect Gõkey, add it to `[advisories].ignore` in `deny.toml` with a reason. Remove the entry once a fix lands.
 
 ## Dependencies
 
