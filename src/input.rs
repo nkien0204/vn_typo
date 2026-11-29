@@ -304,6 +304,7 @@ pub struct InputState {
     is_auto_toggle_enabled: bool,
     is_gox_mode_enabled: bool,
     is_w_literal_enabled: bool,
+    is_sound_enabled: bool,
 }
 
 impl InputState {
@@ -328,6 +329,7 @@ impl InputState {
             is_auto_toggle_enabled: config.is_auto_toggle_enabled(),
             is_gox_mode_enabled: config.is_gox_mode_enabled(),
             is_w_literal_enabled: config.is_w_literal_enabled(),
+            is_sound_enabled: config.is_sound_enabled(),
         }
     }
 
@@ -338,6 +340,7 @@ impl InputState {
             return None;
         }
         self.active_app = current_active_app;
+        let previous_enabled = self.enabled;
         let config = CONFIG_MANAGER.lock().unwrap();
         // Only switch the input mode if we found the app in the config
         if config.is_vietnamese_app(&self.active_app) {
@@ -345,6 +348,10 @@ impl InputState {
         }
         if config.is_english_app(&self.active_app) {
             self.enabled = false;
+        }
+        drop(config);
+        if self.enabled != previous_enabled {
+            self.play_language_change_sound();
         }
         Some(())
     }
@@ -367,6 +374,24 @@ impl InputState {
             .lock()
             .unwrap()
             .set_w_literal_enabled(self.is_w_literal_enabled);
+    }
+
+    pub fn is_sound_enabled(&self) -> bool {
+        self.is_sound_enabled
+    }
+
+    pub fn toggle_sound_enabled(&mut self) {
+        self.is_sound_enabled = !self.is_sound_enabled;
+        CONFIG_MANAGER
+            .lock()
+            .unwrap()
+            .set_sound_enabled(self.is_sound_enabled);
+    }
+
+    fn play_language_change_sound(&self) {
+        if self.is_sound_enabled {
+            crate::platform::play_system_sound();
+        }
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -465,6 +490,7 @@ impl InputState {
             config.add_english_app(&self.active_app);
         }
         self.new_word();
+        self.play_language_change_sound();
     }
 
     pub fn add_vietnamese_app(&mut self, app_name: &str) {
@@ -600,7 +626,7 @@ impl InputState {
     }
 
     pub fn transform_keys(&self) -> Result<(String, TransformResult), ()> {
-        // In w-literal mode (Telex only), replace standalone 'w' with a placeholder
+        // In w-literal mode (Telex and Telex+VNI), replace standalone 'w' with a placeholder
         // before feeding to the telex engine, then restore it in the output.
         // A 'w' is considered standalone if NOT preceded by a Horn/Breve-eligible vowel
         // (u, o for Horn; a for Breve). This preserves uw→ư, ow→ơ, aw→ă etc.
@@ -618,16 +644,17 @@ impl InputState {
             let buffer = effective_buffer;
             let result = std::panic::catch_unwind(move || {
                 let has_digits = buffer.chars().any(|c| c.is_ascii_digit());
-                if has_digits {
-                    let mut output = String::new();
-                    let transform_result = vi::vni::transform_buffer(buffer.chars(), &mut output);
-                    (output, transform_result)
+                let mut output = String::new();
+                let transform_result = if has_digits {
+                    vi::vni::transform_buffer(buffer.chars(), &mut output)
                 } else {
-                    let mut output = String::new();
-                    let transform_result = vi::telex::transform_buffer(buffer.chars(), &mut output);
-                    let output = output.replace('\x01', "w").replace('\x02', "W");
-                    (output, transform_result)
-                }
+                    vi::telex::transform_buffer(buffer.chars(), &mut output)
+                };
+                // Restore masked standalone 'w'/'W' placeholders regardless of
+                // which engine ran, so the VNI path (chosen when the buffer
+                // contains digits) does not leak \x01/\x02 into the output.
+                let output = output.replace('\x01', "w").replace('\x02', "W");
+                (output, transform_result)
             });
             return result.map_err(|_| ());
         }
@@ -980,6 +1007,25 @@ mod mask_w_tests {
     fn mixed_case_ww_after_eligible() {
         assert_eq!(mask_standalone_w("aWW"), "aWW");
         assert_eq!(mask_standalone_w("AWw"), "AWw");
+    }
+}
+
+#[cfg(test)]
+mod telexvni_tests {
+    use super::{InputState, TypingMethod};
+
+    #[test]
+    fn vni_path_restores_masked_standalone_w() {
+        // In Telex+VNI mode with w-literal enabled, a digit makes the engine
+        // pick the VNI path.  The masked standalone 'w' must still be restored,
+        // otherwise \x01 leaks into the output.
+        let mut state = InputState::new();
+        state.method = TypingMethod::TelexVNI;
+        state.is_w_literal_enabled = true;
+        state.buffer = "w1".to_string();
+
+        let (output, _) = state.transform_keys().unwrap();
+        assert_eq!(output, "w1");
     }
 }
 
